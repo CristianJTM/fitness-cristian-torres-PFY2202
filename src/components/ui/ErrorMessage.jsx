@@ -1,3 +1,5 @@
+import { BOTON_PRIMARIO } from './estilos.js'
+
 export default function ErrorMessage({
   titulo = 'Algo no salió como esperábamos.',
   mensaje,
@@ -13,7 +15,7 @@ export default function ErrorMessage({
         <button
           type="button"
           onClick={onRetry}
-          className="mt-5 inline-flex items-center border border-tinta bg-tinta px-4 py-2 text-sm font-semibold text-papel transition-colors hover:border-pulso hover:bg-pulso"
+          className={`mt-5 ${BOTON_PRIMARIO}`}
         >
           Reintentar
         </button>

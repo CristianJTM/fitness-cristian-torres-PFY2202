@@ -6,11 +6,11 @@ export default function AppLayout() {
     <div className="flex min-h-screen flex-col">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-5 pb-20 pt-10">
+      <main className="contenedor flex-1 pb-20 pt-10">
         <Outlet />
       </main>
 
-      <footer className="mx-auto w-full max-w-5xl px-5 pb-8 text-xs text-tinta/50">
+      <footer className="contenedor pb-8 text-xs text-tinta/50">
         Datos simulados con MSW: REST para la lista y GraphQL para el detalle.
       </footer>
     </div>

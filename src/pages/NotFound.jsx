@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { BOTON_PRIMARIO } from '../components/ui/estilos.js'
 
 export default function NotFound() {
   return (
@@ -13,7 +14,7 @@ export default function NotFound() {
       </p>
       <Link
         to="/"
-        className="mt-6 inline-block border border-tinta bg-tinta px-4 py-2 text-sm font-semibold text-papel transition-colors hover:border-pulso hover:bg-pulso"
+        className={`mt-6 ${BOTON_PRIMARIO}`}
       >
         Volver al inicio
       </Link>

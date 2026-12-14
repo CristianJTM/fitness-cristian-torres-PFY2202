@@ -3,7 +3,7 @@ import { Link, NavLink } from 'react-router'
 export default function Navbar() {
   return (
     <header className="border-b border-tinta/15">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4">
+      <div className="contenedor flex items-center justify-between gap-4 py-4">
         <Link
           to="/"
           className="font-display text-lg leading-none text-tinta"

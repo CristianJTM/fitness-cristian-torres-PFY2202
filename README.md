@@ -172,6 +172,34 @@ versionado a propósito.
 
 ---
 
+## Publicación en GitHub Pages
+
+Sitio: **https://cristianjtm.github.io/fitness-cristian-torres-PFY2202/**
+
+```bash
+npm run deploy   # build con base del repo + publicación en la rama gh-pages
+```
+
+Qué hace `scripts/build-pages.mjs`:
+
+1. `vite build --base=/fitness-cristian-torres-PFY2202/` para que los assets resuelvan
+   bajo el subdirectorio del repositorio.
+2. Copia `dist/index.html` a `dist/404.html`: GitHub Pages sirve ese archivo en rutas
+   desconocidas, así un enlace profundo (`/entrenamiento/hiit-express`) o un refresh no
+   rompen el SPA.
+3. Escribe `dist/.nojekyll` y `gh-pages` publica `dist` con `--dotfiles --no-history`
+   (rama de un solo commit, sin build acumulado).
+
+`App.jsx` toma el `basename` del router desde `import.meta.env.BASE_URL`, de modo que el
+mismo código funciona en dev (`/`) y en Pages (`/fitness-cristian-torres-PFY2202/`). Los
+mocks también viajan: el Service Worker de MSW se registra bajo el `base` y cubre
+`/api/entrenamientos` y `/graphql`, así que el sitio publicado no necesita backend.
+
+Requisito único en GitHub: **Settings → Pages → Source: Deploy from a branch →
+`gh-pages` → `/ (root)`**.
+
+---
+
 ## Testing unitario: Vitest ≡ Jest
 
 La pauta menciona Jest; el proyecto usa **Vitest**, que expone la misma API de pruebas.

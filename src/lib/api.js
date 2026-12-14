@@ -1,14 +1,11 @@
+import { urlAbsoluta } from './entorno.js'
+
 /**
  * Capa fina sobre `fetch`: una sola forma de pedir JSON y una sola forma de
  * fallar (`ApiError`). Ningún componente llama a fetch directamente.
  */
 
-const BASE_URL = import.meta.env.BASE_URL ?? '/'
-// En jsdom no hay origen fiable para una URL relativa; en el navegador sí.
-const ORIGEN =
-  typeof window === 'undefined' ? 'http://localhost' : window.location.origin
-
-export const API_BASE = `${ORIGEN}${BASE_URL}api/`
+export const API_BASE = urlAbsoluta('api/')
 
 export class ApiError extends Error {
   constructor(mensaje, { status = 0, payload = null } = {}) {

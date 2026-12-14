@@ -1,17 +1,13 @@
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import EntrenamientoCard from './EntrenamientoCard.jsx'
 import { entrenamientos } from '../../mocks/catalogo.js'
+import { renderConRuta } from '../../test/utils.jsx'
 
 const [cardio] = entrenamientos
 
 function renderizar(entrenamiento = cardio) {
-  return render(
-    <MemoryRouter>
-      <EntrenamientoCard entrenamiento={entrenamiento} />
-    </MemoryRouter>,
-  )
+  return renderConRuta(<EntrenamientoCard entrenamiento={entrenamiento} />)
 }
 
 describe('EntrenamientoCard', () => {

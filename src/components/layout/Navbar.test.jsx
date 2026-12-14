@@ -1,14 +1,10 @@
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import Navbar from './Navbar.jsx'
+import { renderConRuta } from '../../test/utils.jsx'
 
 function renderizar(ruta = '/') {
-  return render(
-    <MemoryRouter initialEntries={[ruta]}>
-      <Navbar />
-    </MemoryRouter>,
-  )
+  return renderConRuta(<Navbar />, { route: ruta })
 }
 
 describe('Navbar', () => {

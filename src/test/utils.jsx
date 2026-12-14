@@ -4,6 +4,13 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { EntrenamientosProvider } from '../context/EntrenamientosContext.jsx'
 import { crearApolloClient } from '../lib/apolloClient.js'
 
+/** Monta un componente que sólo necesita Router (sin Apollo ni Provider). */
+export function renderConRuta(ui, { route = '/' } = {}) {
+  return render(
+    <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>,
+  )
+}
+
 /**
  * Monta un componente con Router + Apollo + Provider en memoria.
  * Cada render usa un cliente Apollo NUEVO: sin caché heredada entre tests.

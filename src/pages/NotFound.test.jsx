@@ -1,15 +1,11 @@
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router'
+import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import NotFound from './NotFound.jsx'
+import { renderConRuta } from '../test/utils.jsx'
 
 describe('NotFound', () => {
   it('explica el 404 y ofrece volver al inicio', () => {
-    render(
-      <MemoryRouter>
-        <NotFound />
-      </MemoryRouter>,
-    )
+    renderConRuta(<NotFound />)
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Esa página no existe.' }),

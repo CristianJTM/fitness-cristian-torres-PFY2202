@@ -1,0 +1,310 @@
+# Fitness Tracker — PFY2202 Semana 8
+
+Aplicación de seguimiento de entrenamientos construida desde cero para la actividad
+sumativa de **Desarrollo Frontend II**. La app combina **REST mockeado** (lista de
+entrenamientos) con **GraphQL mockeado** (detalle con ejercicios, series, repeticiones y
+calorías), y ambas suites de pruebas —Vitest/RTL y Cypress— se diseñaron junto con la app,
+no después.
+
+- Repositorio: `fitness-cristian-torres-PFY2202`
+- Sin backend real: todo el tráfico lo intercepta **MSW** (Service Worker en el navegador,
+  `setupServer` en Node).
+
+---
+
+## Stack
+
+| Pieza | Versión | Uso |
+|---|---|---|
+| React | 18.3.1 | UI con componentes funcionales y hooks |
+| Vite | 5 | Dev server y build |
+| React Router | 7 | Rutas (`import` desde `react-router`) |
+| Tailwind CSS | 3 | Todos los estilos |
+| MSW | 2.x | REST + GraphQL mockeados |
+| Apollo Client | 3 | Única vía para GraphQL (`useQuery`) |
+| Vitest | 2.x | Tests unitarios/integración (equivalente a Jest) |
+| React Testing Library | 16.x | Consultas e interacciones reales |
+| Cypress | 16.x | E2E contra el dev server con MSW activo |
+| @testing-library/cypress | 10.x | Selectores `findByRole/Text/LabelText` en E2E |
+
+---
+
+## Funcionalidades
+
+1. **Lista de entrenamientos (REST)**: seis sesiones con título, duración, categoría y
+   emoji, cargadas desde `GET /api/entrenamientos`.
+2. **Detalle individual (GraphQL)**: ejercicios con series y repeticiones, y calorías
+   quemadas, desde `query DetalleEntrenamiento`.
+3. **Navegación completa** lista → detalle → vuelta, con página 404.
+4. **Filtro por categoría** (Cardio, Fuerza, Flexibilidad, HIIT) en la Home: es el cuarto
+   flujo E2E y aporta interacciones reales a los tests de RTL.
+
+Estados de UI: carga con `role="status"`, error con `role="alert"` y botón **Reintentar**
+que recupera la vista (lista y detalle), tanto por error de red como por respuesta 500.
+
+### Rutas
+
+| Ruta | Página | Datos |
+|---|---|---|
+| `/` | `Home` | REST (lista) + filtro local |
+| `/entrenamiento/:id` | `DetalleEntrenamiento` | GraphQL (detalle) + REST (título/categoría/duración) |
+| `*` | `NotFound` | — |
+
+---
+
+## Estructura
+
+```text
+src/
+├─ mocks/
+│  ├─ catalogo.js          # fuente única: 6 entrenamientos + detalles por id
+│  ├─ handlers.js          # crearHandlers({ delayMs }) → REST + GraphQL
+│  └─ browser.js           # setupWorker(...) para el navegador
+├─ lib/
+│  ├─ api.js               # pedirJson(), ApiError, API_BASE
+│  └─ apolloClient.js      # ApolloClient → /graphql (URL absoluta por entorno)
+├─ context/
+│  └─ EntrenamientosContext.jsx  # una sola consulta REST compartida
+├─ hooks/
+│  └─ useEntrenamientos.js       # fetch + loading/error/refetch + AbortController
+├─ pages/
+│  ├─ Home.jsx                   # grilla + filtro por categoría
+│  ├─ DetalleEntrenamiento.jsx   # useQuery(variables: { id })
+│  └─ NotFound.jsx
+├─ components/
+│  ├─ layout/  AppLayout.jsx, Navbar.jsx
+│  └─ ui/      CategoriaBadge, EntrenamientoCard, EjercicioItem,
+│              ErrorMessage, LoadingSpinner
+├─ test/
+│  ├─ setup.js             # jest-dom, MSW Node, cleanup, shim de AbortSignal
+│  ├─ server.js            # setupServer(crearHandlers({ delayMs: 0 }))
+│  └─ utils.jsx            # renderWithProviders (Router + Apollo + Provider)
+├─ App.jsx                 # ApolloProvider + BrowserRouter + Rutas
+└─ main.jsx                # arranca MSW ANTES de montar React
+
+cypress/
+├─ e2e/                    01-navegacion · 02-detalle-datos · 03-manejo-errores · 04-filtro-categoria
+└─ support/                e2e.js (testing-library) · commands.js (visitarHome)
+scripts/
+└─ e2e.mjs                 # levanta Vite, espera, corre Cypress y limpia el proceso
+```
+
+---
+
+## Contrato de los mocks
+
+### REST — lista
+
+```http
+GET /api/entrenamientos        (delay 1000 ms)
+200 → [
+  { "id": "cardio-intenso", "titulo": "Cardio intenso en casa",
+    "duracionMinutos": 25, "categoria": "Cardio", "emoji": "🏃" }
+]
+GET /api/entrenamientos?fail=500
+500 → { "error": "Error del servidor" }
+```
+
+### GraphQL — detalle
+
+```graphql
+type Ejercicio { nombre: String!, repeticiones: Int!, series: Int! }
+type DetalleEntrenamiento {
+  id: ID!
+  ejercicios: [Ejercicio!]!
+  caloriasQuemadas: Int!
+}
+type Query { entrenamiento(id: ID!): DetalleEntrenamiento }
+```
+
+```graphql
+query DetalleEntrenamiento($id: ID!) {
+  entrenamiento(id: $id) {
+    id
+    ejercicios { nombre repeticiones series }
+    caloriasQuemadas
+  }
+}
+```
+
+- Endpoint: `POST /graphql` con `graphql.query('DetalleEntrenamiento')` de MSW.
+- **Id inexistente → HTTP 200 con `errors`** (convención GraphQL, nunca 404): la UI lee
+  `error.graphQLErrors` y muestra el mensaje en el `role="alert"`.
+
+### Catálogo (fuente única)
+
+| id | Título | Min | Categoría | Ejercicios | kcal |
+|---|---|---|---|---|---|
+| `cardio-intenso` | Cardio intenso en casa | 25 | Cardio | 4 | 320 |
+| `ciclismo-virtual` | Ciclismo virtual | 45 | Cardio | 3 | 430 |
+| `pecho-espalda` | Pecho y espalda con mancuernas | 40 | Fuerza | 4 | 280 |
+| `pierna-gluteo` | Pierna y glúteo | 35 | Fuerza | 3 | 310 |
+| `yoga-matinal` | Yoga matinal | 30 | Flexibilidad | 3 | 150 |
+| `hiit-express` | HIIT express | 15 | HIIT | 4 | 260 |
+
+Ejemplo de detalle (`hiit-express`): Tabata de sentadillas 8 × 20, Plancha 8 × 30,
+Escaladores 6 × 24, Burpees explosivos 4 × 10. Los tests unitarios y los E2E importan o
+repiten estos valores desde `catalogo.js`, así que un cambio de dato se propaga a todo.
+
+### Interruptor de error
+
+`/?fail=500` se lee en `EntrenamientosProvider` y se agrega a la URL del fetch. El botón
+**Reintentar** limpia el parámetro y vuelve a consultar. Es el mismo mecanismo en Vitest y
+en Cypress, por eso **ningún E2E usa `cy.intercept`**.
+
+---
+
+## Cómo correrlo
+
+```bash
+npm install
+npm run dev             # http://localhost:5173
+npm run build           # build de producción
+npm run test            # Vitest (una pasada)
+npm run test:watch      # Vitest en watch
+npm run test:coverage   # cobertura con umbrales (falla si baja del mínimo)
+npm run e2e             # levanta el server de E2E, corre los 4 specs y limpia
+npm run e2e:open        # igual, pero con la GUI de Cypress
+```
+
+`src/main.jsx` arranca MSW antes de montar React; `public/mockServiceWorker.js` está
+versionado a propósito.
+
+---
+
+## Testing unitario: Vitest ≡ Jest
+
+La pauta menciona Jest; el proyecto usa **Vitest**, que expone la misma API de pruebas.
+La equivalencia es directa:
+
+| Jest | Vitest | Dónde se usa |
+|---|---|---|
+| `describe`, `it`, `expect` | idénticos | todos los archivos `.test.js(x)` |
+| `jest.fn()` | `vi.fn()` | `ErrorMessage.test.jsx` |
+| `jest.spyOn()` | `vi.spyOn()` | `useEntrenamientos.test.js` |
+| `jest.mock()` | `vi.mock()` | no fue necesario (MSW cubre las APIs) |
+| `jest-dom` matchers | `@testing-library/jest-dom/vitest` | `src/test/setup.js` |
+| `jest --coverage` | `vitest run --coverage` | script `test:coverage` |
+| `setupFilesAfterEach` | `setupFiles` | `src/test/setup.js` |
+
+Configuración en `vite.config.js`: `environment: 'jsdom'`, `globals: true`,
+`environmentOptions.jsdom.url = 'http://localhost/'` (URLs deterministas) y umbrales de
+cobertura `lines/functions/statements: 90`, `branches: 80`.
+
+### Arquitectura de testing pensada desde el inicio
+
+- **Una sola fuente de mocks**: `crearHandlers({ delayMs })` alimenta al worker del
+  navegador (1000 ms, como pide el contrato) y al `setupServer` de Node (0 ms, para que la
+  suite no espere). No hay mocks duplicados.
+- **`renderWithProviders`**: Router en memoria + Apollo con **cliente nuevo por test**
+  (sin caché heredada) + `EntrenamientosProvider`.
+- **Entre tests**: `cleanup()`, `server.resetHandlers()` y `localStorage.clear()`.
+- **Interacciones reales** con `userEvent`: clic en chips del filtro, en Reintentar y en
+  enlaces; `findBy*` para las transiciones loading → datos.
+- **AbortController probado**: al desmontar, la señal se aborta y una respuesta abortada
+  no pinta error.
+
+---
+
+## Cobertura real (`npm run test:coverage`)
+
+**14 archivos de test · 45 tests · 45 passing** — salida real del último run:
+
+| Archivo | % Stmts | % Branch | % Funcs | % Lines |
+|---|---|---|---|---|
+| **Total** | **99.82** | **94.79** | **100** | **99.82** |
+| `src/App.jsx` | 100 | 100 | 100 | 100 |
+| `components/layout/AppLayout.jsx` | 100 | 100 | 100 | 100 |
+| `components/layout/Navbar.jsx` | 100 | 100 | 100 | 100 |
+| `components/ui/CategoriaBadge.jsx` | 100 | 100 | 100 | 100 |
+| `components/ui/EjercicioItem.jsx` | 100 | 100 | 100 | 100 |
+| `components/ui/EntrenamientoCard.jsx` | 100 | 100 | 100 | 100 |
+| `components/ui/ErrorMessage.jsx` | 100 | 100 | 100 | 100 |
+| `components/ui/LoadingSpinner.jsx` | 100 | 100 | 100 | 100 |
+| `context/EntrenamientosContext.jsx` | 100 | 100 | 100 | 100 |
+| `hooks/useEntrenamientos.js` | 100 | 100 | 100 | 100 |
+| `lib/api.js` | 100 | 87.5 | 100 | 100 |
+| `lib/apolloClient.js` | 100 | 33.33 | 100 | 100 |
+| `mocks/catalogo.js` | 100 | 100 | 100 | 100 |
+| `mocks/handlers.js` | 100 | 100 | 100 | 100 |
+| `pages/DetalleEntrenamiento.jsx` | 100 | 100 | 100 | 100 |
+| `pages/Home.jsx` | 98.59 | 94.11 | 100 | 98.59 |
+| `pages/NotFound.jsx` | 100 | 100 | 100 | 100 |
+
+Excluidos: `main.jsx` (bootstrap), `mocks/browser.js` (Service Worker), `src/test/**` y los
+propios archivos de test.
+
+Las ramas sin cubrir son de **entorno, no de negocio**: los fallbacks
+`typeof window === 'undefined'` de `api.js` y `apolloClient.js` (en jsdom y en el navegador
+`window` siempre existe) y el `refetch()` sin `?fail` de la Home.
+
+El enunciado pide 70 % mínimo, pero la rúbrica del criterio de cobertura (25 pts) da el
+puntaje completo solo desde **90 %**. El umbral quedó configurado en 90 y el resultado real
+es 99.82 %, por encima del corte máximo.
+
+---
+
+## Testing E2E (Cypress) — ejecutado, no solo documentado
+
+`npm run e2e` → **4 specs · 7 tests · 7 passing · exit 0**, contra el dev server con MSW.
+
+| Spec | Tests | Qué valida |
+|---|---|---|
+| `01-navegacion.cy.js` | 1 | Lista (6 tarjetas) → detalle → vuelta a la lista → 404 → «Volver al inicio». Verifica pathname en cada salto |
+| `02-detalle-datos.cy.js` | 2 | `/entrenamiento/hiit-express`: título, categoría, 15 min, 260 kcal y los 4 ejercicios con sus dosis exactas (8 × 20, 8 × 30, 6 × 24, 4 × 10) |
+| `03-manejo-errores.cy.js` | 2 | `/?fail=500` → alerta + Reintentar → lista recuperada. Id inexistente → error GraphQL → vuelta a la Home |
+| `04-filtro-categoria.cy.js` | 2 | Filtro Cardio (títulos exactos, 2 tarjetas), vuelta a «Todas»; detalle correcto desde una tarjeta filtrada (`pierna-gluteo`, 310 kcal, 4 × 15) y regreso |
+
+Configuración (`cypress.config.js`):
+
+- `baseUrl: http://127.0.0.1:5174` (host explícito IPv4, ver lecciones).
+- `defaultCommandTimeout: 6000` por el `delay(1000)` de los handlers.
+- Selectores con `@testing-library/cypress` en `cypress/support/e2e.js`.
+- **Sin `cy.wait(número)`**: todo con `findBy*`, que reintenta solo.
+- **Sin `cy.intercept`**: los dos tipos de error se provocan con el interruptor `?fail=500`
+  y con un id inexistente, es decir, con MSW.
+
+`scripts/e2e.mjs` levanta el server, espera a que responda, corre Cypress y apaga el árbol de
+procesos con `taskkill /T` en Windows (o `SIGTERM` al grupo en POSIX), devolviendo el exit
+code real de Cypress.
+
+---
+
+## Lecciones de entorno (y cómo se resolvieron)
+
+1. **`import.meta.env.BASE_URL` no sirve para `fetch` en Node**: las URLs relativas no se
+   resuelven fuera del navegador. `api.js` y `apolloClient.js` construyen URLs absolutas con
+   `window.location.origin` (jsdom fija `http://localhost/`).
+2. **jsdom vs undici (`AbortSignal`)**: el fetch de Node valida la señal contra su propio
+   realm y la de jsdom no pasa (`Expected signal to be an instance of AbortSignal`), así que
+   la petición moría antes de llegar a MSW. Se resolvió en `src/test/setup.js` descartando la
+   señal solo al entregarla al fetch de MSW **en tests**; la app conserva su `AbortController`
+   real y en Cypress viaja intacto.
+3. **GraphQL responde 200 con `errors`**: nunca hay que esperar un 404; la rama de error se
+   lee del objeto `error` de Apollo.
+4. **Vite escuchaba solo en `::1`** y la espera de URL iba por IPv4: `npm run e2e` se quedaba
+   colgado. Ahora `dev:e2e` usa `--host 127.0.0.1` y el `baseUrl` es `127.0.0.1:5174`.
+5. **`wmic.exe` ya no existe en Windows 11**: `start-server-and-test` crasheaba al apagar el
+   server (exit 1 y proceso huérfano). Se reemplazó por `scripts/e2e.mjs`.
+6. **@testing-library/cypress v10 eliminó `queryBy*`**: las ausencias se verifican con
+   `cy.get(...).should('not.exist')` o comparando el listado exacto de títulos.
+7. **Token `base` de Tailwind**: `text-base` es un tamaño de fuente, no un color; el fondo se
+   llama `papel` para evitar la colisión.
+8. **Caché de Apollo entre tests**: cada `renderWithProviders` crea un cliente nuevo; de otro
+   modo una respuesta cacheada contamina el test siguiente.
+
+---
+
+## Diseño de la interfaz
+
+Dirección visual **«El Marcador»**: los números son el contenido del producto (minutos,
+series × repeticiones, kcal), así que se tratan como el elemento protagonista.
+
+- **Tipografía**: `Anton` para titulares y numerales (registro de afiche deportivo) y
+  `Archivo` para el cuerpo, con cifras tabulares (`tnum`) para que las dosis alineen.
+- **Color con significado**: el color codifica la categoría (rojo Cardio, azul acero Fuerza,
+  verde Flexibilidad, ámbar HIIT). Fondo `#F2F3EE` con textura sutil de papel, tinta
+  `#1A1C1F`; sin degradados ni sombras repetidas.
+- **Accesibilidad**: foco visible, `aria-pressed` en los chips, `role="status"`/`role="alert"`,
+  emojis `aria-hidden` y la dosis anunciada como «8 series de 30 repeticiones».
+- **Movimiento**: solo el spinner de carga (`motion-safe`), ningún efecto decorativo.

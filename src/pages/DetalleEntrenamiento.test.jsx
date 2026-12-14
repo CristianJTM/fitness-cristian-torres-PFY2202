@@ -93,6 +93,37 @@ describe('DetalleEntrenamiento', () => {
     expect(screen.getByText('280')).toBeInTheDocument()
   })
 
+  it('usa el id como título si el resumen REST no trae ese entrenamiento', async () => {
+    server.use(
+      graphql.query('DetalleEntrenamiento', ({ variables }) =>
+        HttpResponse.json({
+          data: {
+            entrenamiento: {
+              id: variables.id,
+              ejercicios: [
+                { nombre: 'Burpee', repeticiones: 10, series: 4 },
+              ],
+              caloriasQuemadas: 99,
+            },
+          },
+        }),
+      ),
+    )
+
+    renderDetalle('fuera-de-catalogo')
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'fuera-de-catalogo',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('99')).toBeInTheDocument()
+    // Sin resumen REST no hay badge de categoría ni duración.
+    expect(screen.queryByText('Cardio')).not.toBeInTheDocument()
+    expect(screen.queryByText(/min$/)).not.toBeInTheDocument()
+  })
+
   it('ofrece la vuelta a la lista', async () => {
     renderDetalle('yoga-matinal')
 

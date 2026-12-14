@@ -53,14 +53,14 @@ export default function DetalleEntrenamiento() {
         </div>
       ) : (
         <div className="mt-6">
-          <div className="flex flex-wrap items-center gap-4">
-            {resumen ? <CategoriaBadge categoria={resumen.categoria} /> : null}
-            {resumen ? (
+          {resumen ? (
+            <div className="flex flex-wrap items-center gap-4">
+              <CategoriaBadge categoria={resumen.categoria} />
               <span className="tnum text-sm font-semibold text-tinta/60">
                 {resumen.duracionMinutos} min
               </span>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
 
           <h1 className="mt-3 font-display text-4xl leading-[0.95] tracking-tight sm:text-5xl">
             {resumen?.titulo ?? id}

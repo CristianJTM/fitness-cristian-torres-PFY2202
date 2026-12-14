@@ -16,9 +16,9 @@ const ESPERA_MAXIMA_MS = 30_000
 const INTERVALO_MS = 500
 const ES_WINDOWS = process.platform === 'win32'
 
-const servidor = spawn('npm', ['run', 'dev:e2e'], {
+const servidor = spawn('npm run dev:e2e', {
   stdio: 'inherit',
-  shell: ES_WINDOWS,
+  shell: true,
 })
 
 let servidorTerminado = false
@@ -68,11 +68,10 @@ async function esperarServidor() {
 try {
   await esperarServidor()
 
-  const cypress = spawnSync(
-    'npx',
-    ['cypress', ABIERTO ? 'open' : 'run'],
-    { stdio: 'inherit', shell: ES_WINDOWS },
-  )
+  const cypress = spawnSync(`npx cypress ${ABIERTO ? 'open' : 'run'}`, {
+    stdio: 'inherit',
+    shell: true,
+  })
 
   process.exitCode = cypress.status ?? 1
 } catch (error) {

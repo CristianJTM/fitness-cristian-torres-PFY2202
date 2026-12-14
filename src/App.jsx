@@ -8,9 +8,13 @@ import Home from './pages/Home.jsx'
 import NotFound from './pages/NotFound.jsx'
 
 export default function App() {
+  // En GitHub Pages el sitio cuelga de /<repo>/, así que el router debe
+  // ignorar ese prefijo. En dev y en tests BASE_URL es '/'.
+  const basename = (import.meta.env.BASE_URL ?? '/').replace(/\/$/, '')
+
   return (
     <ApolloProvider client={apolloClient}>
-      <BrowserRouter>
+      <BrowserRouter basename={basename || undefined}>
         <EntrenamientosProvider>
           <Routes>
             <Route element={<AppLayout />}>

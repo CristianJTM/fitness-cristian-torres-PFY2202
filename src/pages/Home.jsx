@@ -1,24 +1,21 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useEntrenamientosContext } from '../context/EntrenamientosContext.jsx'
-import { CATEGORIAS } from '../mocks/catalogo.js'
-import { paletaDeCategoria } from '../components/ui/CategoriaBadge.jsx'
 import EntrenamientoCard from '../components/ui/EntrenamientoCard.jsx'
 import ErrorMessage from '../components/ui/ErrorMessage.jsx'
+import FiltroCategorias, { TODAS } from '../components/ui/FiltroCategorias.jsx'
 import LoadingSpinner from '../components/ui/LoadingSpinner.jsx'
-
-const FILTROS = ['Todas', ...CATEGORIAS]
 
 export default function Home() {
   const { entrenamientos, loading, error, refetch } = useEntrenamientosContext()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [categoria, setCategoria] = useState('Todas')
+  const [categoria, setCategoria] = useState(TODAS)
 
   // Interruptor de error del mock: `/?fail=500` llega hasta el handler REST.
   const fail = searchParams.get('fail')
 
   const visibles =
-    categoria === 'Todas'
+    categoria === TODAS
       ? entrenamientos
       : entrenamientos.filter(
           (entrenamiento) => entrenamiento.categoria === categoria,
@@ -44,34 +41,9 @@ export default function Home() {
         </p>
       </header>
 
-      <section
-        aria-label="Filtrar por categoría"
-        className="mt-8 flex flex-wrap gap-2"
-      >
-        {FILTROS.map((filtro) => {
-          const activo = categoria === filtro
-
-          return (
-            <button
-              key={filtro}
-              type="button"
-              aria-pressed={activo}
-              onClick={() => setCategoria(filtro)}
-              className={`inline-flex items-center gap-2 border px-3 py-1.5 text-sm font-semibold transition-colors ${
-                activo
-                  ? 'border-tinta bg-tinta text-papel'
-                  : 'border-tinta/20 text-tinta/80 hover:border-tinta hover:text-tinta'
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 rounded-full ${paletaDeCategoria(filtro).punto}`}
-              />
-              {filtro}
-            </button>
-          )
-        })}
-      </section>
+      <div className="mt-8">
+        <FiltroCategorias categoria={categoria} onCambiar={setCategoria} />
+      </div>
 
       <div className="mt-8">
         {loading ? (

@@ -2,7 +2,11 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import Home from './Home.jsx'
+import { entrenamientos as catalogo } from '../mocks/catalogo.js'
 import { renderWithProviders } from '../test/utils.jsx'
+
+const TOTAL = catalogo.length
+const TEXTO_TOTAL = new RegExp(`${TOTAL} sesiones en el catálogo`)
 
 const titulosDeTarjetas = () =>
   screen
@@ -17,8 +21,10 @@ describe('Home', () => {
       screen.getByRole('status', { name: 'Cargando entrenamientos' }),
     ).toBeInTheDocument()
 
-    expect(await screen.findAllByRole('heading', { level: 2 })).toHaveLength(6)
-    expect(screen.getByText(/6 sesiones en el catálogo/)).toBeInTheDocument()
+    expect(await screen.findAllByRole('heading', { level: 2 })).toHaveLength(
+      TOTAL,
+    )
+    expect(screen.getByText(TEXTO_TOTAL)).toBeInTheDocument()
     expect(titulosDeTarjetas()).toContain('HIIT express')
   })
 
@@ -39,9 +45,9 @@ describe('Home', () => {
     await screen.findByRole('alert')
     await usuario.click(screen.getByRole('button', { name: 'Reintentar' }))
 
-    expect(await screen.findByText(/6 sesiones en el catálogo/)).toBeInTheDocument()
+    expect(await screen.findByText(TEXTO_TOTAL)).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-    expect(titulosDeTarjetas()).toHaveLength(6)
+    expect(titulosDeTarjetas()).toHaveLength(TOTAL)
   })
 
   it('filtra por categoría y marca el chip activo', async () => {
@@ -76,7 +82,7 @@ describe('Home', () => {
     expect(titulosDeTarjetas()).toHaveLength(2)
 
     await usuario.click(screen.getByRole('button', { name: 'Todas' }))
-    expect(titulosDeTarjetas()).toHaveLength(6)
+    expect(titulosDeTarjetas()).toHaveLength(TOTAL)
   })
 
   it('enlaza cada tarjeta al detalle por id', async () => {

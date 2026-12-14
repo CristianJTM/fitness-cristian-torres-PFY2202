@@ -61,8 +61,9 @@ src/
 │  ├─ handlers.js          # crearHandlers({ delayMs }) → REST + GraphQL
 │  └─ browser.js           # setupWorker(...) para el navegador
 ├─ lib/
+│  ├─ entorno.js           # raíz de la app (origen + BASE_URL) y urlAbsoluta()
 │  ├─ api.js               # pedirJson(), ApiError, API_BASE
-│  └─ apolloClient.js      # ApolloClient → /graphql (URL absoluta por entorno)
+│  └─ apolloClient.js      # ApolloClient → /graphql
 ├─ context/
 │  └─ EntrenamientosContext.jsx  # una sola consulta REST compartida
 ├─ hooks/
@@ -74,11 +75,11 @@ src/
 ├─ components/
 │  ├─ layout/  AppLayout.jsx, Navbar.jsx
 │  └─ ui/      CategoriaBadge, EntrenamientoCard, EjercicioItem,
-│              ErrorMessage, LoadingSpinner
+│              ErrorMessage, LoadingSpinner, FiltroCategorias, estilos.js
 ├─ test/
 │  ├─ setup.js             # jest-dom, MSW Node, cleanup, shim de AbortSignal
 │  ├─ server.js            # setupServer(crearHandlers({ delayMs: 0 }))
-│  └─ utils.jsx            # renderWithProviders (Router + Apollo + Provider)
+│  └─ utils.jsx            # renderConRuta y renderWithProviders
 ├─ App.jsx                 # ApolloProvider + BrowserRouter + Rutas
 └─ main.jsx                # arranca MSW ANTES de montar React
 
@@ -88,6 +89,25 @@ cypress/
 scripts/
 └─ e2e.mjs                 # levanta Vite, espera, corre Cypress y limpia el proceso
 ```
+
+### Modularidad: una sola fuente por responsabilidad
+
+| Responsabilidad | Único lugar |
+|---|---|
+| Datos de entrenamientos y detalles | `mocks/catalogo.js` |
+| Latencia y contrato de los mocks | `mocks/handlers.js` (`crearHandlers`) |
+| Origen de la app y URLs absolutas | `lib/entorno.js` (`urlAbsoluta`) |
+| Cómo falla una petición | `lib/api.js` (`ApiError`) |
+| Lista REST compartida | `context/EntrenamientosContext.jsx` |
+| Chips del filtro por categoría | `components/ui/FiltroCategorias.jsx` |
+| Color de cada categoría | `CategoriaBadge.jsx` (`paletaDeCategoria`) |
+| Ancho de página | clase `.contenedor` en `index.css` |
+| Botón principal (botón o enlace) | `components/ui/estilos.js` (`BOTON_PRIMARIO`) |
+| Arranque de MSW | `main.jsx` |
+
+Antes de refactorizar había tres copias del contenedor, dos del botón principal, dos del
+cálculo de la URL base y el filtro vivía dentro de `Home.jsx` (97 líneas). Ahora `Home.jsx`
+tiene 69 líneas y cada pieza se puede probar sola.
 
 ---
 
@@ -225,7 +245,8 @@ cobertura `lines/functions/statements: 90`, `branches: 80`.
   navegador (1000 ms, como pide el contrato) y al `setupServer` de Node (0 ms, para que la
   suite no espere). No hay mocks duplicados.
 - **`renderWithProviders`**: Router en memoria + Apollo con **cliente nuevo por test**
-  (sin caché heredada) + `EntrenamientosProvider`.
+  (sin caché heredada) + `EntrenamientosProvider`; `renderConRuta` cubre los casos que solo
+  necesitan Router.
 - **Entre tests**: `cleanup()`, `server.resetHandlers()` y `localStorage.clear()`.
 - **Interacciones reales** con `userEvent`: clic en chips del filtro, en Reintentar y en
   enlaces; `findBy*` para las transiciones loading → datos.
@@ -236,39 +257,42 @@ cobertura `lines/functions/statements: 90`, `branches: 80`.
 
 ## Cobertura real (`npm run test:coverage`)
 
-**14 archivos de test · 45 tests · 45 passing** — salida real del último run:
+**15 archivos de test · 49 tests · 49 passing** — salida real del último run:
 
 | Archivo | % Stmts | % Branch | % Funcs | % Lines |
 |---|---|---|---|---|
-| **Total** | **99.82** | **94.79** | **100** | **99.82** |
-| `src/App.jsx` | 100 | 100 | 100 | 100 |
+| **Total** | **99.83** | **95.74** | **100** | **99.83** |
+| `src/App.jsx` | 100 | 50 | 100 | 100 |
 | `components/layout/AppLayout.jsx` | 100 | 100 | 100 | 100 |
 | `components/layout/Navbar.jsx` | 100 | 100 | 100 | 100 |
 | `components/ui/CategoriaBadge.jsx` | 100 | 100 | 100 | 100 |
 | `components/ui/EjercicioItem.jsx` | 100 | 100 | 100 | 100 |
 | `components/ui/EntrenamientoCard.jsx` | 100 | 100 | 100 | 100 |
 | `components/ui/ErrorMessage.jsx` | 100 | 100 | 100 | 100 |
+| `components/ui/FiltroCategorias.jsx` | 100 | 100 | 100 | 100 |
 | `components/ui/LoadingSpinner.jsx` | 100 | 100 | 100 | 100 |
+| `components/ui/estilos.js` | 100 | 100 | 100 | 100 |
 | `context/EntrenamientosContext.jsx` | 100 | 100 | 100 | 100 |
 | `hooks/useEntrenamientos.js` | 100 | 100 | 100 | 100 |
-| `lib/api.js` | 100 | 87.5 | 100 | 100 |
-| `lib/apolloClient.js` | 100 | 33.33 | 100 | 100 |
+| `lib/api.js` | 100 | 100 | 100 | 100 |
+| `lib/apolloClient.js` | 100 | 100 | 100 | 100 |
+| `lib/entorno.js` | 100 | 33.33 | 100 | 100 |
 | `mocks/catalogo.js` | 100 | 100 | 100 | 100 |
 | `mocks/handlers.js` | 100 | 100 | 100 | 100 |
 | `pages/DetalleEntrenamiento.jsx` | 100 | 100 | 100 | 100 |
-| `pages/Home.jsx` | 98.59 | 94.11 | 100 | 98.59 |
+| `pages/Home.jsx` | 97.95 | 92.3 | 100 | 97.95 |
 | `pages/NotFound.jsx` | 100 | 100 | 100 | 100 |
 
 Excluidos: `main.jsx` (bootstrap), `mocks/browser.js` (Service Worker), `src/test/**` y los
 propios archivos de test.
 
-Las ramas sin cubrir son de **entorno, no de negocio**: los fallbacks
-`typeof window === 'undefined'` de `api.js` y `apolloClient.js` (en jsdom y en el navegador
-`window` siempre existe) y el `refetch()` sin `?fail` de la Home.
+Las ramas sin cubrir son de **entorno, no de negocio**: el fallback
+`typeof window === 'undefined'` de `lib/entorno.js`, el `basename` sin prefijo en `App.jsx`
+(en tests y dev `BASE_URL` es `/`) y el `refetch()` sin `?fail` de la Home.
 
 El enunciado pide 70 % mínimo, pero la rúbrica del criterio de cobertura (25 pts) da el
 puntaje completo solo desde **90 %**. El umbral quedó configurado en 90 y el resultado real
-es 99.82 %, por encima del corte máximo.
+es 99.83 %, por encima del corte máximo.
 
 ---
 

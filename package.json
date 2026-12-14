@@ -6,15 +6,15 @@
   "description": "Fitness Tracker — seguimiento de entrenamientos con REST + GraphQL mockeados (MSW), Vitest/RTL y Cypress. Semana 8 PFY2202.",
   "scripts": {
     "dev": "vite",
-    "dev:e2e": "vite --port 5174 --strictPort",
+    "dev:e2e": "vite --host 127.0.0.1 --port 5174 --strictPort",
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "cypress:run": "cypress run",
-    "e2e": "start-server-and-test dev:e2e http://localhost:5174 cypress:run",
-    "e2e:open": "start-server-and-test dev:e2e http://localhost:5174 \"cypress open\""
+    "e2e": "node scripts/e2e.mjs",
+    "e2e:open": "node scripts/e2e.mjs --open"
   },
   "dependencies": {
     "@apollo/client": "^3.13.8",
@@ -36,7 +36,6 @@
     "jsdom": "^25.0.1",
     "msw": "^2.11.5",
     "postcss": "^8.5.6",
-    "start-server-and-test": "^2.1.2",
     "tailwindcss": "^3.4.17",
     "vite": "^5.4.21",
     "vitest": "^2.1.9"

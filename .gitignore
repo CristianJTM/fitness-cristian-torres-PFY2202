@@ -1,0 +1,23 @@
+# Dependencias y artefactos de build
+node_modules/
+dist/
+coverage/
+
+# Artefactos de Cypress
+cypress/videos/
+cypress/screenshots/
+cypress/downloads/
+cypress/results/
+
+# Variables de entorno y archivos locales
+.env*
+.DS_Store
+*.local
+
+# OpenCode: configuración local del asistente, no forma parte de la entrega
+opencode.json
+AGENTS.md
+
+# Documentación suelta: solo el README se versiona
+*.md
+!README.md

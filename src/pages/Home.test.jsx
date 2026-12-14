@@ -1,0 +1,91 @@
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it } from 'vitest'
+import Home from './Home.jsx'
+import { renderWithProviders } from '../test/utils.jsx'
+
+const titulosDeTarjetas = () =>
+  screen
+    .queryAllByRole('listitem')
+    .map((item) => within(item).getByRole('heading').textContent)
+
+describe('Home', () => {
+  it('pasa de loading a la lista de entrenamientos del contrato REST', async () => {
+    renderWithProviders(<Home />)
+
+    expect(
+      screen.getByRole('status', { name: 'Cargando entrenamientos' }),
+    ).toBeInTheDocument()
+
+    expect(await screen.findAllByRole('heading', { level: 2 })).toHaveLength(6)
+    expect(screen.getByText(/6 sesiones en el catálogo/)).toBeInTheDocument()
+    expect(titulosDeTarjetas()).toContain('HIIT express')
+  })
+
+  it('muestra el error del servidor con ?fail=500', async () => {
+    renderWithProviders(<Home />, { route: '/?fail=500' })
+
+    const alerta = await screen.findByRole('alert')
+
+    expect(alerta).toHaveTextContent('No pudimos cargar tus entrenamientos.')
+    expect(alerta).toHaveTextContent('Error del servidor')
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+  })
+
+  it('se recupera al reintentar: limpia el interruptor y vuelve a pedir la lista', async () => {
+    const usuario = userEvent.setup()
+    renderWithProviders(<Home />, { route: '/?fail=500' })
+
+    await screen.findByRole('alert')
+    await usuario.click(screen.getByRole('button', { name: 'Reintentar' }))
+
+    expect(await screen.findByText(/6 sesiones en el catálogo/)).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(titulosDeTarjetas()).toHaveLength(6)
+  })
+
+  it('filtra por categoría y marca el chip activo', async () => {
+    const usuario = userEvent.setup()
+    renderWithProviders(<Home />)
+
+    await screen.findAllByRole('heading', { level: 2 })
+    await usuario.click(screen.getByRole('button', { name: 'Cardio' }))
+
+    expect(titulosDeTarjetas()).toEqual([
+      'Cardio intenso en casa',
+      'Ciclismo virtual',
+    ])
+    expect(screen.queryByText('HIIT express')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cardio' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: 'Todas' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+  })
+
+  it('vuelve al catálogo completo con el filtro «Todas»', async () => {
+    const usuario = userEvent.setup()
+    renderWithProviders(<Home />)
+
+    await screen.findAllByRole('heading', { level: 2 })
+
+    await usuario.click(screen.getByRole('button', { name: 'Fuerza' }))
+    expect(titulosDeTarjetas()).toHaveLength(2)
+
+    await usuario.click(screen.getByRole('button', { name: 'Todas' }))
+    expect(titulosDeTarjetas()).toHaveLength(6)
+  })
+
+  it('enlaza cada tarjeta al detalle por id', async () => {
+    renderWithProviders(<Home />)
+
+    const enlace = await screen.findByRole('link', {
+      name: /cardio intenso en casa/i,
+    })
+
+    expect(enlace).toHaveAttribute('href', '/entrenamiento/cardio-intenso')
+  })
+})

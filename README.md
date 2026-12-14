@@ -233,11 +233,11 @@ La equivalencia es directa:
 | `jest.mock()` | `vi.mock()` | no fue necesario (MSW cubre las APIs) |
 | `jest-dom` matchers | `@testing-library/jest-dom/vitest` | `src/test/setup.js` |
 | `jest --coverage` | `vitest run --coverage` | script `test:coverage` |
-| `setupFilesAfterEach` | `setupFiles` | `src/test/setup.js` |
+| `setupFilesAfterEnv` | `setupFiles` | `src/test/setup.js` |
 
 Configuración en `vite.config.js`: `environment: 'jsdom'`, `globals: true`,
 `environmentOptions.jsdom.url = 'http://localhost/'` (URLs deterministas) y umbrales de
-cobertura `lines/functions/statements: 90`, `branches: 80`.
+cobertura `lines/functions/statements: 90`, `branches: 90`.
 
 ### Arquitectura de testing pensada desde el inicio
 

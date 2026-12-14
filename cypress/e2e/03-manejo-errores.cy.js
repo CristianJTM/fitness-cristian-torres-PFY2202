@@ -5,7 +5,7 @@ describe('Manejo de errores', () => {
     cy.findByRole('alert')
       .should('contain', 'No pudimos cargar tus entrenamientos.')
       .and('contain', 'Error del servidor')
-    cy.get('h2').should('not.exist')
+    cy.findAllByRole('heading', { level: 2 }).should('not.exist')
 
     cy.findByRole('button', { name: 'Reintentar' }).click()
 
@@ -20,7 +20,7 @@ describe('Manejo de errores', () => {
     cy.findByRole('alert')
       .should('contain', 'No pudimos abrir este entrenamiento.')
       .and('contain', 'no-existe')
-    cy.get('h2').should('not.exist')
+    cy.findAllByRole('heading', { level: 2 }).should('not.exist')
 
     cy.findByRole('link', { name: /volver a los entrenamientos/i }).click()
 

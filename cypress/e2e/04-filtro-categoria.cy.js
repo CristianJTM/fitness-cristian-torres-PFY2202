@@ -1,7 +1,7 @@
 // @testing-library/cypress v10 ya no expone queryBy*: para "no debe existir"
-// se compara el listado exacto de títulos o se consulta con cy.get.
+// se compara el listado exacto de títulos con findAllByRole.
 const titulosDeTarjetas = () =>
-  cy.get('h2').then(($tarjetas) =>
+  cy.findAllByRole('heading', { level: 2 }).then(($tarjetas) =>
     [...$tarjetas].map((tarjeta) => tarjeta.textContent.trim()),
   )
 

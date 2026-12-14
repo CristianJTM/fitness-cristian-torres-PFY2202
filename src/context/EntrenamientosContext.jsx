@@ -11,13 +11,21 @@ const EntrenamientosContext = createContext(null)
  *
  * El proveedor lee `?fail=` de la URL para que el interruptor de error del
  * mock funcione igual en el navegador y en Cypress, sin intercepts.
+ *
+ * `reintentar()` también vive acá: si el interruptor está activo basta con
+ * limpiar la URL (el hook vuelve a consultar sin `?fail`); si no, se pide de
+ * nuevo la lista. Así ningún consumidor necesita conocer el parámetro.
  */
 export function EntrenamientosProvider({ children }) {
-  const [searchParams] = useSearchParams()
-  const consulta = useEntrenamientos({ fail: searchParams.get('fail') })
+  const [searchParams, setSearchParams] = useSearchParams()
+  const fail = searchParams.get('fail')
+  const consulta = useEntrenamientos({ fail })
+
+  const reintentar = () =>
+    fail ? setSearchParams({}, { replace: true }) : consulta.refetch()
 
   return (
-    <EntrenamientosContext.Provider value={consulta}>
+    <EntrenamientosContext.Provider value={{ ...consulta, reintentar }}>
       {children}
     </EntrenamientosContext.Provider>
   )

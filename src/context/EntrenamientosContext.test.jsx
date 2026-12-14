@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import {
   EntrenamientosProvider,
@@ -18,6 +19,27 @@ function Consumidor() {
         <li key={entrenamiento.id}>{entrenamiento.titulo}</li>
       ))}
     </ul>
+  )
+}
+
+function ConsumidorConReintento() {
+  const { entrenamientos, loading, error, reintentar } =
+    useEntrenamientosContext()
+
+  if (loading) return <p>cargando</p>
+  if (error) return <p>error:{error.status}</p>
+
+  return (
+    <>
+      <ul>
+        {entrenamientos.map((entrenamiento) => (
+          <li key={entrenamiento.id}>{entrenamiento.titulo}</li>
+        ))}
+      </ul>
+      <button type="button" onClick={reintentar}>
+        Reintentar
+      </button>
+    </>
   )
 }
 
@@ -41,5 +63,21 @@ describe('EntrenamientosContext', () => {
     renderWithProviders(<Consumidor />, { route: '/?fail=500' })
 
     expect(await screen.findByText('error:500')).toBeInTheDocument()
+  })
+
+  it('reintentar() sin ?fail vuelve a pedir la lista (refetch, no limpia la URL)', async () => {
+    const pedir = vi.spyOn(globalThis, 'fetch')
+    const usuario = userEvent.setup()
+
+    renderWithProviders(<ConsumidorConReintento />)
+
+    expect(await screen.findByText('Cardio intenso en casa')).toBeInTheDocument()
+    expect(pedir).toHaveBeenCalledTimes(1)
+
+    await usuario.click(screen.getByRole('button', { name: 'Reintentar' }))
+
+    await waitFor(() => expect(pedir).toHaveBeenCalledTimes(2))
+    expect(await screen.findByText('Cardio intenso en casa')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(6)
   })
 })

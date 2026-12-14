@@ -222,7 +222,7 @@ Requisito único en GitHub: **Settings → Pages → Source: Deploy from a branc
 
 ## Testing unitario: Vitest ≡ Jest
 
-La pauta menciona Jest; el proyecto usa **Vitest**, que expone la misma API de pruebas.
+El proyecto usa **Vitest**, que expone la misma API de pruebas que Jest.
 La equivalencia es directa:
 
 | Jest | Vitest | Dónde se usa |
@@ -290,9 +290,8 @@ Las ramas sin cubrir son de **entorno, no de negocio**: el fallback
 `typeof window === 'undefined'` de `lib/entorno.js`, el `basename` sin prefijo en `App.jsx`
 (en tests y dev `BASE_URL` es `/`) y el `refetch()` sin `?fail` de la Home.
 
-El enunciado pide 70 % mínimo, pero la rúbrica del criterio de cobertura (25 pts) da el
-puntaje completo solo desde **90 %**. El umbral quedó configurado en 90 y el resultado real
-es 99.83 %, por encima del corte máximo.
+El proyecto fija umbrales de cobertura de 90 % en `vite.config.js`; el resultado real
+(99.83 % en sentencias y líneas, 100 % en funciones y 95.74 % en ramas) los supera.
 
 ---
 

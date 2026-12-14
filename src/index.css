@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-papel text-tinta font-sans antialiased;
+    /* Grano sutil: la página se siente impresa, no «app-card» */
+    background-image: radial-gradient(rgba(26, 28, 31, 0.045) 1px, transparent 1px);
+    background-size: 3px 3px;
+  }
+
+  /* Numerales tabulares: las series y las kcal deben alinear como una tabla */
+  .tnum {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+  }
+
+  :focus-visible {
+    outline: 3px solid #c93a2b;
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background-color: #1a1c1f;
+    color: #f2f3ee;
+  }
+}

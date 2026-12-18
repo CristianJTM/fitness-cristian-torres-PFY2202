@@ -6,12 +6,10 @@ const URL_LISTA = `${API_BASE}entrenamientos`
 /**
  * Única puerta de entrada a la lista REST.
  *
- * - `fail` agrega `?fail=<valor>` a la URL (interruptor de error del mock:
- *   permite demostrar el estado de error sin tocar la app).
- * - Al desmontar (o al cambiar de parámetro/intento) se aborta la petición
- *   pendiente para no escribir estado de un componente desmontado.
+ * - Al desmontar (o al reintentar) se aborta la petición pendiente para no
+ *   escribir estado de un componente desmontado.
  */
-export function useEntrenamientos({ fail = null } = {}) {
+export function useEntrenamientos() {
   const [entrenamientos, setEntrenamientos] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -24,9 +22,7 @@ export function useEntrenamientos({ fail = null } = {}) {
     setLoading(true)
     setError(null)
 
-    const url = fail ? `${URL_LISTA}?fail=${fail}` : URL_LISTA
-
-    pedirJson(url, { signal: controlador.signal })
+    pedirJson(URL_LISTA, { signal: controlador.signal })
       .then((lista) => {
         if (!vigente) return
         setEntrenamientos(lista)
@@ -43,7 +39,7 @@ export function useEntrenamientos({ fail = null } = {}) {
       vigente = false
       controlador.abort()
     }
-  }, [fail, intento])
+  }, [intento])
 
   const refetch = useCallback(() => setIntento((n) => n + 1), [])
 

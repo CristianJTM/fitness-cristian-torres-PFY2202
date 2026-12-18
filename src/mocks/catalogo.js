@@ -1,3 +1,5 @@
+import { CATEGORIAS } from '../lib/categorias.js'
+
 /**
  * FUENTE ÚNICA de datos mock.
  *
@@ -8,7 +10,9 @@
  * se propague a la UI, a los tests unitarios y a Cypress a la vez.
  */
 
-export const CATEGORIAS = ['Cardio', 'Fuerza', 'Flexibilidad', 'HIIT']
+// Se re-exporta para que los consumidores del catálogo sigan teniendo una
+// única puerta de entrada, sin duplicar la lista.
+export { CATEGORIAS }
 
 /** Shape REST: { id, titulo, duracionMinutos, categoria, emoji } */
 export const entrenamientos = [

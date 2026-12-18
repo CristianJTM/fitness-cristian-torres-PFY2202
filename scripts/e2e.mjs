@@ -19,6 +19,9 @@ const ES_WINDOWS = process.platform === 'win32'
 const servidor = spawn('npm run dev:e2e', {
   stdio: 'inherit',
   shell: true,
+  // En POSIX, detached crea un grupo de procesos propio para que
+  // process.kill(-pid) alcance también a Vite; en Windows se usa taskkill /T.
+  detached: !ES_WINDOWS,
 })
 
 let servidorTerminado = false
@@ -27,7 +30,7 @@ servidor.on('exit', () => {
 })
 
 function detenerServidor() {
-  if (!servidor.pid) return
+  if (!servidor.pid || servidorTerminado) return
 
   if (ES_WINDOWS) {
     // /T mata el árbol completo (cmd → npm → vite); /F evita el prompt.

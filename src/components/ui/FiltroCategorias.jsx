@@ -1,4 +1,4 @@
-import { CATEGORIAS } from '../../mocks/catalogo.js'
+import { CATEGORIAS } from '../../lib/categorias.js'
 import { paletaDeCategoria } from './CategoriaBadge.jsx'
 
 /** Categoría sin filtro: la Home arranca acá. */

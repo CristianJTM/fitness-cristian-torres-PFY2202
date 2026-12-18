@@ -1,8 +1,9 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { graphql, HttpResponse } from 'msw'
+import { delay, graphql, http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import DetalleEntrenamiento from './DetalleEntrenamiento.jsx'
+import { entrenamientos } from '../mocks/catalogo.js'
 import { server } from '../test/server.js'
 import { renderWithProviders } from '../test/utils.jsx'
 
@@ -132,5 +133,69 @@ describe('DetalleEntrenamiento', () => {
     expect(
       screen.getByRole('link', { name: /volver a los entrenamientos/i }),
     ).toHaveAttribute('href', '/')
+  })
+
+  it('muestra el error de la lista REST y se recupera al reintentar', async () => {
+    server.use(
+      http.get('*/api/entrenamientos', () =>
+        HttpResponse.json({ error: 'Error del servidor' }, { status: 500 }),
+      ),
+    )
+
+    const usuario = userEvent.setup()
+    renderDetalle('hiit-express')
+
+    const alerta = await screen.findByRole('alert')
+    expect(alerta).toHaveTextContent('No pudimos cargar este entrenamiento.')
+    expect(alerta).toHaveTextContent('Error del servidor')
+
+    server.resetHandlers()
+    await usuario.click(screen.getByRole('button', { name: 'Reintentar' }))
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'HIIT express' }),
+    ).toBeInTheDocument()
+    expect(screen.getByText('260')).toBeInTheDocument()
+  })
+
+  it('traduce un error de red de GraphQL a un mensaje amigable', async () => {
+    server.use(graphql.query('DetalleEntrenamiento', () => HttpResponse.error()))
+
+    renderDetalle('hiit-express')
+
+    const alerta = await screen.findByRole('alert')
+    expect(alerta).toHaveTextContent('No pudimos conectar con el servidor')
+    expect(alerta).not.toHaveTextContent('Failed to fetch')
+  })
+
+  it('no muestra el id crudo como título mientras carga la lista REST', async () => {
+    server.use(
+      http.get('*/api/entrenamientos', async () => {
+        await delay(150)
+        return HttpResponse.json(entrenamientos)
+      }),
+    )
+
+    renderDetalle('hiit-express')
+
+    expect(
+      screen.getByRole('status', {
+        name: 'Cargando el detalle del entrenamiento',
+      }),
+    ).toBeInTheDocument()
+
+    // El detalle GraphQL ya puede haber resuelto, pero la lista REST sigue
+    // pendiente: no debe aparecer el id como título.
+    await new Promise((listo) => setTimeout(listo, 50))
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('status', {
+        name: 'Cargando el detalle del entrenamiento',
+      }),
+    ).toBeInTheDocument()
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'HIIT express' }),
+    ).toBeInTheDocument()
   })
 })

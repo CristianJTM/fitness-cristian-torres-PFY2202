@@ -1,8 +1,10 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import Home from './Home.jsx'
 import { entrenamientos as catalogo } from '../mocks/catalogo.js'
+import { server } from '../test/server.js'
 import { renderWithProviders } from '../test/utils.jsx'
 
 const TOTAL = catalogo.length
@@ -28,8 +30,14 @@ describe('Home', () => {
     expect(titulosDeTarjetas()).toContain('HIIT express')
   })
 
-  it('muestra el error del servidor con ?fail=500', async () => {
-    renderWithProviders(<Home />, { route: '/?fail=500' })
+  it('muestra el error del servidor', async () => {
+    server.use(
+      http.get('*/api/entrenamientos', () =>
+        HttpResponse.json({ error: 'Error del servidor' }, { status: 500 }),
+      ),
+    )
+
+    renderWithProviders(<Home />)
 
     const alerta = await screen.findByRole('alert')
 
@@ -38,11 +46,18 @@ describe('Home', () => {
     expect(screen.queryAllByRole('listitem')).toHaveLength(0)
   })
 
-  it('se recupera al reintentar: limpia el interruptor y vuelve a pedir la lista', async () => {
+  it('se recupera al reintentar: vuelve a pedir la lista', async () => {
+    server.use(
+      http.get('*/api/entrenamientos', () =>
+        HttpResponse.json({ error: 'Error del servidor' }, { status: 500 }),
+      ),
+    )
+
     const usuario = userEvent.setup()
-    renderWithProviders(<Home />, { route: '/?fail=500' })
+    renderWithProviders(<Home />)
 
     await screen.findByRole('alert')
+    server.resetHandlers()
     await usuario.click(screen.getByRole('button', { name: 'Reintentar' }))
 
     expect(await screen.findByText(TEXTO_TOTAL)).toBeInTheDocument()

@@ -17,12 +17,12 @@ no después.
 | Pieza | Versión | Uso |
 |---|---|---|
 | React | 18.3.1 | UI con componentes funcionales y hooks |
-| Vite | 5 | Dev server y build |
+| Vite | 6.x | Dev server y build (requerido por Vitest 4) |
 | React Router | 7 | Rutas (`import` desde `react-router`) |
 | Tailwind CSS | 3 | Todos los estilos |
 | MSW | 2.x | REST + GraphQL mockeados |
 | Apollo Client | 3 | Única vía para GraphQL (`useQuery`) |
-| Vitest | 2.x | Tests unitarios/integración (equivalente a Jest) |
+| Vitest | 4.x | Tests unitarios/integración (equivalente a Jest) |
 | React Testing Library | 16.x | Consultas e interacciones reales |
 | Cypress | 16.x | E2E contra el dev server con MSW activo |
 | @testing-library/cypress | 10.x | Selectores `findByRole/Text/LabelText` en E2E |
@@ -58,30 +58,34 @@ que recupera la vista (lista y detalle), tanto por error de red como por respues
 src/
 ├─ mocks/
 │  ├─ catalogo.js          # fuente única: 6 entrenamientos + detalles por id
-│  ├─ handlers.js          # crearHandlers({ delayMs }) → REST + GraphQL
+│  ├─ handlers.js          # crearHandlers({ delayMs }) → REST + GraphQL (+ interruptor ?fail=500)
 │  └─ browser.js           # setupWorker(...) para el navegador
+├─ graphql/
+│  └─ detalleEntrenamiento.js    # query gql separada de la vista
 ├─ lib/
-│  ├─ entorno.js           # raíz de la app (origen + BASE_URL) y urlAbsoluta()
+│  ├─ entorno.js           # BASE_URL, BASENAME, raíz y urlAbsoluta()
 │  ├─ api.js               # pedirJson(), ApiError, API_BASE
-│  └─ apolloClient.js      # ApolloClient → /graphql
+│  ├─ apolloClient.js      # ApolloClient → /graphql
+│  ├─ categorias.js        # CATEGORIAS del dominio (sin depender de mocks/)
+│  └─ errores.js           # mensajeErrorGraphQL(): traduce errores de Apollo
 ├─ context/
-│  └─ EntrenamientosContext.jsx  # una sola consulta REST compartida
+│  └─ EntrenamientosContext.jsx  # una sola consulta REST compartida + reintentar()
 ├─ hooks/
 │  └─ useEntrenamientos.js       # fetch + loading/error/refetch + AbortController
 ├─ pages/
 │  ├─ Home.jsx                   # grilla + filtro por categoría
-│  ├─ DetalleEntrenamiento.jsx   # useQuery(variables: { id })
+│  ├─ DetalleEntrenamiento.jsx   # useQuery(variables: { id }) + estados REST/GraphQL
 │  └─ NotFound.jsx
 ├─ components/
 │  ├─ layout/  AppLayout.jsx, Navbar.jsx
 │  └─ ui/      CategoriaBadge, EntrenamientoCard, EjercicioItem,
 │              ErrorMessage, LoadingSpinner, FiltroCategorias, estilos.js
 ├─ test/
-│  ├─ setup.js             # jest-dom, MSW Node, cleanup, shim de AbortSignal
+│  ├─ setup.js             # jest-dom, MSW Node, cleanup (sin parches globales)
 │  ├─ server.js            # setupServer(crearHandlers({ delayMs: 0 }))
 │  └─ utils.jsx            # renderConRuta y renderWithProviders
-├─ App.jsx                 # ApolloProvider + BrowserRouter + Rutas
-└─ main.jsx                # arranca MSW ANTES de montar React
+├─ App.jsx                 # ApolloProvider + BrowserRouter (BASENAME) + Rutas
+└─ main.jsx                # arranca MSW ANTES de montar React (con catch)
 
 cypress/
 ├─ e2e/                    01-navegacion · 02-detalle-datos · 03-manejo-errores · 04-filtro-categoria
@@ -96,9 +100,13 @@ scripts/
 |---|---|
 | Datos de entrenamientos y detalles | `mocks/catalogo.js` |
 | Latencia y contrato de los mocks | `mocks/handlers.js` (`crearHandlers`) |
-| Origen de la app y URLs absolutas | `lib/entorno.js` (`urlAbsoluta`) |
-| Cómo falla una petición | `lib/api.js` (`ApiError`) |
-| Lista REST compartida | `context/EntrenamientosContext.jsx` |
+| Origen de la app, `BASE_URL` y URLs absolutas | `lib/entorno.js` (`BASE_URL`, `BASENAME`, `urlAbsoluta`) |
+| Cómo falla una petición REST | `lib/api.js` (`ApiError`) |
+| Traducción de errores de GraphQL | `lib/errores.js` (`mensajeErrorGraphQL`) |
+| Categorías del dominio | `lib/categorias.js` (`CATEGORIAS`) |
+| Consulta GraphQL del detalle | `graphql/detalleEntrenamiento.js` |
+| Lista REST compartida y reintento | `context/EntrenamientosContext.jsx` |
+| Interruptor de error `?fail=500` | `mocks/handlers.js` (solo capa de mocks) |
 | Chips del filtro por categoría | `components/ui/FiltroCategorias.jsx` |
 | Color de cada categoría | `CategoriaBadge.jsx` (`paletaDeCategoria`) |
 | Ancho de página | clase `.contenedor` en `index.css` |
@@ -106,8 +114,8 @@ scripts/
 | Arranque de MSW | `main.jsx` |
 
 Antes de refactorizar había tres copias del contenedor, dos del botón principal, dos del
-cálculo de la URL base y el filtro vivía dentro de `Home.jsx` (97 líneas). Ahora `Home.jsx`
-tiene 69 líneas y cada pieza se puede probar sola.
+cálculo de la URL base y el filtro vivía dentro de `Home.jsx`. Ahora cada pieza tiene un
+único lugar y se puede probar sola.
 
 ---
 
@@ -121,8 +129,7 @@ GET /api/entrenamientos        (delay 1000 ms)
   { "id": "cardio-intenso", "titulo": "Cardio intenso en casa",
     "duracionMinutos": 25, "categoria": "Cardio", "emoji": "🏃" }
 ]
-GET /api/entrenamientos?fail=500
-500 → { "error": "Error del servidor" }
+500 → { "error": "Error del servidor" }   (solo si la página se abrió con /?fail=500)
 ```
 
 ### GraphQL — detalle
@@ -168,9 +175,13 @@ repiten estos valores desde `catalogo.js`, así que un cambio de dato se propaga
 
 ### Interruptor de error
 
-`/?fail=500` se lee en `EntrenamientosProvider` y se agrega a la URL del fetch. El botón
-**Reintentar** limpia el parámetro y vuelve a consultar. Es el mismo mecanismo en Vitest y
-en Cypress, por eso **ningún E2E usa `cy.intercept`**.
+`/?fail=500` vive **solo en la capa de mocks** (`mocks/handlers.js`): ni el hook, ni el
+contexto, ni las páginas conocen el parámetro. El handler lee la URL de la página y hace
+fallar las primeras peticiones de la lista; el siguiente intento responde 200, así que
+**Reintentar** recupera la vista sin que la app limpie la URL. En desarrollo React
+StrictMode ejecuta el efecto de carga dos veces (el primer fetch se aborta), por lo que
+`fallosIniciales` es 2 en dev y 1 en el build de producción. Es el mismo mecanismo en
+Vitest y en Cypress, por eso **ningún E2E usa `cy.intercept`**.
 
 ---
 
@@ -210,7 +221,7 @@ Qué hace `scripts/build-pages.mjs`:
 3. Escribe `dist/.nojekyll` y `gh-pages` publica `dist` con `--dotfiles --no-history`
    (rama de un solo commit, sin build acumulado).
 
-`App.jsx` toma el `basename` del router desde `import.meta.env.BASE_URL`, de modo que el
+`App.jsx` toma el `basename` del router desde `lib/entorno.js` (`BASENAME`), de modo que el
 mismo código funciona en dev (`/`) y en Pages (`/fitness-cristian-torres-PFY2202/`). Los
 mocks también viajan: el Service Worker de MSW se registra bajo el `base` y cubre
 `/api/entrenamientos` y `/graphql`, así que el sitio publicado no necesita backend.
@@ -247,22 +258,23 @@ cobertura `lines/functions/statements: 90`, `branches: 90`.
 - **`renderWithProviders`**: Router en memoria + Apollo con **cliente nuevo por test**
   (sin caché heredada) + `EntrenamientosProvider`; `renderConRuta` cubre los casos que solo
   necesitan Router.
-- **Entre tests**: `cleanup()`, `server.resetHandlers()` y `localStorage.clear()`.
+- **Entre tests**: solo `cleanup()` y `server.resetHandlers()`; la app no usa
+  `localStorage` y el setup no parchea `fetch` globalmente.
 - **Interacciones reales** con `userEvent`: clic en chips del filtro, en Reintentar y en
   enlaces; `findBy*` para las transiciones loading → datos.
 - **AbortController probado**: al desmontar, la señal se aborta y una respuesta abortada
-  no pinta error.
+  no pinta error. Vitest 4 puentea el `AbortSignal` de jsdom con el `fetch` de Node.
 
 ---
 
 ## Cobertura real (`npm run test:coverage`)
 
-**15 archivos de test · 49 tests · 49 passing** — salida real del último run:
+**17 archivos de test · 59 tests · 59 passing** — salida real del último run:
 
 | Archivo | % Stmts | % Branch | % Funcs | % Lines |
 |---|---|---|---|---|
-| **Total** | **99.83** | **95.74** | **100** | **99.83** |
-| `src/App.jsx` | 100 | 50 | 100 | 100 |
+| **Total** | **100** | **95.45** | **100** | **100** |
+| `src/App.jsx` | 100 | 100 | 100 | 100 |
 | `components/layout/AppLayout.jsx` | 100 | 100 | 100 | 100 |
 | `components/layout/Navbar.jsx` | 100 | 100 | 100 | 100 |
 | `components/ui/CategoriaBadge.jsx` | 100 | 100 | 100 | 100 |
@@ -273,25 +285,29 @@ cobertura `lines/functions/statements: 90`, `branches: 90`.
 | `components/ui/LoadingSpinner.jsx` | 100 | 100 | 100 | 100 |
 | `components/ui/estilos.js` | 100 | 100 | 100 | 100 |
 | `context/EntrenamientosContext.jsx` | 100 | 100 | 100 | 100 |
+| `graphql/detalleEntrenamiento.js` | 100 | 100 | 100 | 100 |
 | `hooks/useEntrenamientos.js` | 100 | 100 | 100 | 100 |
 | `lib/api.js` | 100 | 100 | 100 | 100 |
 | `lib/apolloClient.js` | 100 | 100 | 100 | 100 |
-| `lib/entorno.js` | 100 | 33.33 | 100 | 100 |
+| `lib/categorias.js` | 100 | 100 | 100 | 100 |
+| `lib/entorno.js` | 100 | 50 | 100 | 100 |
+| `lib/errores.js` | 100 | 100 | 100 | 100 |
 | `mocks/catalogo.js` | 100 | 100 | 100 | 100 |
-| `mocks/handlers.js` | 100 | 100 | 100 | 100 |
+| `mocks/handlers.js` | 100 | 86.66 | 100 | 100 |
 | `pages/DetalleEntrenamiento.jsx` | 100 | 100 | 100 | 100 |
-| `pages/Home.jsx` | 97.95 | 92.3 | 100 | 97.95 |
+| `pages/Home.jsx` | 100 | 100 | 100 | 100 |
 | `pages/NotFound.jsx` | 100 | 100 | 100 | 100 |
 
 Excluidos: `main.jsx` (bootstrap), `mocks/browser.js` (Service Worker), `src/test/**` y los
 propios archivos de test.
 
 Las ramas sin cubrir son de **entorno, no de negocio**: el fallback
-`typeof window === 'undefined'` de `lib/entorno.js`, el `basename` sin prefijo en `App.jsx`
-(en tests y dev `BASE_URL` es `/`) y el `refetch()` sin `?fail` de la Home.
+`typeof window === 'undefined'` de `lib/entorno.js` y los caminos defensivos del
+interruptor de mocks en `handlers.js` (default de `fallosIniciales` según `DEV` y URL
+candidata no parseable).
 
 El proyecto fija umbrales de cobertura de 90 % en `vite.config.js`; el resultado real
-(99.83 % en sentencias y líneas, 100 % en funciones y 95.74 % en ramas) los supera.
+(100 % en sentencias, líneas y funciones; 95.45 % en ramas) los supera.
 
 ---
 
@@ -316,8 +332,8 @@ Configuración (`cypress.config.js`):
   y con un id inexistente, es decir, con MSW.
 
 `scripts/e2e.mjs` levanta el server, espera a que responda, corre Cypress y apaga el árbol de
-procesos con `taskkill /T` en Windows (o `SIGTERM` al grupo en POSIX), devolviendo el exit
-code real de Cypress.
+procesos con `taskkill /T` en Windows (o `SIGTERM` al grupo en POSIX, con `detached: true`
+para que Vite no quede huérfano), devolviendo el exit code real de Cypress.
 
 ---
 
@@ -326,17 +342,19 @@ code real de Cypress.
 1. **`import.meta.env.BASE_URL` no sirve para `fetch` en Node**: las URLs relativas no se
    resuelven fuera del navegador. `api.js` y `apolloClient.js` construyen URLs absolutas con
    `window.location.origin` (jsdom fija `http://localhost/`).
-2. **jsdom vs undici (`AbortSignal`)**: el fetch de Node valida la señal contra su propio
-   realm y la de jsdom no pasa (`Expected signal to be an instance of AbortSignal`), así que
-   la petición moría antes de llegar a MSW. Se resolvió en `src/test/setup.js` descartando la
-   señal solo al entregarla al fetch de MSW **en tests**; la app conserva su `AbortController`
-   real y en Cypress viaja intacto.
+2. **jsdom vs undici (`AbortSignal`)**: en Node 24 el fetch nativo rechaza la señal de
+   jsdom (`Expected signal to be an instance of AbortSignal`). Vitest 4 (con Vite 6) ya
+   puentea ambos realms; se eliminó el parche global de `fetch` que había en
+   `src/test/setup.js`. La app conserva su `AbortController` real y en Cypress viaja intacto.
+   Tampoco se usa `localStorage` en los tests, así que el comportamiento de webstorage de
+   Node 26 no los afecta.
 3. **GraphQL responde 200 con `errors`**: nunca hay que esperar un 404; la rama de error se
    lee del objeto `error` de Apollo.
 4. **Vite escuchaba solo en `::1`** y la espera de URL iba por IPv4: `npm run e2e` se quedaba
    colgado. Ahora `dev:e2e` usa `--host 127.0.0.1` y el `baseUrl` es `127.0.0.1:5174`.
 5. **`wmic.exe` ya no existe en Windows 11**: `start-server-and-test` crasheaba al apagar el
-   server (exit 1 y proceso huérfano). Se reemplazó por `scripts/e2e.mjs`.
+   server (exit 1 y proceso huérfano). Se reemplazó por `scripts/e2e.mjs` (en POSIX el
+   servidor se lanza en su propio grupo de procesos con `detached: true`).
 6. **@testing-library/cypress v10 eliminó `queryBy*`**: las ausencias se verifican con
    `cy.get(...).should('not.exist')` o comparando el listado exacto de títulos.
 7. **Token `base` de Tailwind**: `text-base` es un tamaño de fuente, no un color; el fondo se

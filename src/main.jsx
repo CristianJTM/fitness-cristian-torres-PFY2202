@@ -1,6 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App.jsx'
+import { BASE_URL } from './lib/entorno.js'
 import './index.css'
 
 /**
@@ -13,14 +14,22 @@ async function enableMocking() {
 
   return worker.start({
     onUnhandledRequest: 'bypass',
-    serviceWorker: { url: `${import.meta.env.BASE_URL}mockServiceWorker.js` },
+    serviceWorker: { url: `${BASE_URL}mockServiceWorker.js` },
   })
 }
 
-enableMocking().then(() => {
+function montarApp() {
   ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>
       <App />
     </React.StrictMode>,
   )
-})
+}
+
+enableMocking()
+  .catch((error) => {
+    // Si el worker no arranca, la app se monta igual y muestra su estado de
+    // error normal en lugar de dejar una pantalla en blanco.
+    console.error('No se pudo iniciar MSW:', error)
+  })
+  .finally(montarApp)

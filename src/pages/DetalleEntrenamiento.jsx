@@ -1,36 +1,40 @@
-import { gql, useQuery } from '@apollo/client'
+import { useQuery } from '@apollo/client'
 import { Link, useParams } from 'react-router'
 import { useEntrenamientosContext } from '../context/EntrenamientosContext.jsx'
+import { DETALLE_ENTRENAMIENTO } from '../graphql/detalleEntrenamiento.js'
+import { mensajeErrorGraphQL } from '../lib/errores.js'
 import CategoriaBadge from '../components/ui/CategoriaBadge.jsx'
 import EjercicioItem from '../components/ui/EjercicioItem.jsx'
 import ErrorMessage from '../components/ui/ErrorMessage.jsx'
 import LoadingSpinner from '../components/ui/LoadingSpinner.jsx'
 
-export const DETALLE_ENTRENAMIENTO = gql`
-  query DetalleEntrenamiento($id: ID!) {
-    entrenamiento(id: $id) {
-      id
-      ejercicios {
-        nombre
-        repeticiones
-        series
-      }
-      caloriasQuemadas
-    }
-  }
-`
-
 export default function DetalleEntrenamiento() {
   const { id } = useParams()
-  const { entrenamientos } = useEntrenamientosContext()
-  const { data, loading, error, refetch } = useQuery(DETALLE_ENTRENAMIENTO, {
-    variables: { id },
-  })
+  const {
+    entrenamientos,
+    loading: cargandoLista,
+    error: errorLista,
+    reintentar,
+  } = useEntrenamientosContext()
+  const {
+    data,
+    loading: cargandoDetalle,
+    error: errorDetalle,
+    refetch,
+  } = useQuery(DETALLE_ENTRENAMIENTO, { variables: { id } })
 
   // Título, categoría y duración vienen de la consulta REST compartida: el
   // detalle GraphQL sólo trae ejercicios y calorías.
   const resumen = entrenamientos.find((entrenamiento) => entrenamiento.id === id)
   const detalle = data?.entrenamiento
+
+  const cargando = cargandoLista || cargandoDetalle
+  const error = errorLista ?? errorDetalle
+
+  const reintentarTodo = () => {
+    if (errorLista) reintentar()
+    if (errorDetalle) refetch()
+  }
 
   return (
     <article>
@@ -41,14 +45,22 @@ export default function DetalleEntrenamiento() {
         <span aria-hidden="true">←</span> Volver a los entrenamientos
       </Link>
 
-      {loading ? (
+      {cargando ? (
         <LoadingSpinner etiqueta="Cargando el detalle del entrenamiento" />
       ) : error ? (
         <div className="mt-6">
           <ErrorMessage
-            titulo="No pudimos abrir este entrenamiento."
-            mensaje={error.message}
-            onRetry={() => refetch()}
+            titulo={
+              errorLista
+                ? 'No pudimos cargar este entrenamiento.'
+                : 'No pudimos abrir este entrenamiento.'
+            }
+            mensaje={
+              errorLista
+                ? errorLista.message
+                : mensajeErrorGraphQL(errorDetalle)
+            }
+            onRetry={reintentarTodo}
           />
         </div>
       ) : (
@@ -78,8 +90,11 @@ export default function DetalleEntrenamiento() {
           <section className="mt-8">
             <h2 className="font-display text-xl">Ejercicios</h2>
             <ul className="mt-2">
-              {detalle.ejercicios.map((ejercicio) => (
-                <EjercicioItem key={ejercicio.nombre} {...ejercicio} />
+              {detalle.ejercicios.map((ejercicio, indice) => (
+                <EjercicioItem
+                  key={`${ejercicio.nombre}-${indice}`}
+                  {...ejercicio}
+                />
               ))}
             </ul>
           </section>

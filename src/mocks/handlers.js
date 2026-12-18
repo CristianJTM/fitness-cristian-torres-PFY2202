@@ -6,14 +6,44 @@ import { buscarDetalle, entrenamientos } from './catalogo.js'
  * de MSW en Node (Vitest). `delayMs` permite apagar la latencia simulada en
  * los tests unitarios sin tocar el comportamiento real de la demo.
  */
-export function crearHandlers({ delayMs = 1000 } = {}) {
+export function crearHandlers({
+  delayMs = 1000,
+  // En desarrollo React StrictMode ejecuta el efecto dos veces: el primer
+  // fetch se aborta y nunca se ve, así que se consumen dos fallos para que el
+  // error visible sea el segundo. En producción el efecto corre una sola vez.
+  fallosIniciales = import.meta.env.DEV ? 2 : 1,
+} = {}) {
+  // Interruptor de error SOLO para la capa de mocks: `?fail=500` en la URL de
+  // la página hace fallar las primeras peticiones de la lista. El siguiente
+  // intento (Reintentar) responde normal, sin que la app sepa que existe.
+  let fallosRestantes = fallosIniciales
+
+  // El handler puede ejecutarse en el worker (navegador) o en Node (tests);
+  // la URL de la página llega por el referrer o por `location` según el caso.
+  const interruptorActivo = (request) => {
+    const candidatas = [
+      request.url,
+      request.referrer,
+      request.headers.get('referer') ?? '',
+      globalThis.location?.href ?? '',
+    ]
+
+    return candidatas.some((url) => {
+      try {
+        return new URL(url).searchParams.get('fail') === '500'
+      } catch {
+        return false
+      }
+    })
+  }
+
   return [
     /** GET /api/entrenamientos — lista (REST) */
     http.get('*/api/entrenamientos', async ({ request }) => {
       await delay(delayMs)
 
-      const { searchParams } = new URL(request.url)
-      if (searchParams.get('fail') === '500') {
+      if (interruptorActivo(request) && fallosRestantes > 0) {
+        fallosRestantes -= 1
         return HttpResponse.json({ error: 'Error del servidor' }, { status: 500 })
       }
 

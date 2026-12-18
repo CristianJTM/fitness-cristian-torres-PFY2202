@@ -21,7 +21,13 @@ describe('pedirJson', () => {
   })
 
   it('lanza ApiError con status 500 y el mensaje del mock', async () => {
-    const promesa = pedirJson(`${URL_LISTA}?fail=500`)
+    server.use(
+      http.get('*/api/entrenamientos', () =>
+        HttpResponse.json({ error: 'Error del servidor' }, { status: 500 }),
+      ),
+    )
+
+    const promesa = pedirJson(URL_LISTA)
 
     await expect(promesa).rejects.toBeInstanceOf(ApiError)
     await expect(promesa).rejects.toMatchObject({

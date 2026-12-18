@@ -59,13 +59,7 @@ describe('EntrenamientosContext', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(6)
   })
 
-  it('propaga el interruptor ?fail=500 de la URL al hook', async () => {
-    renderWithProviders(<Consumidor />, { route: '/?fail=500' })
-
-    expect(await screen.findByText('error:500')).toBeInTheDocument()
-  })
-
-  it('reintentar() sin ?fail vuelve a pedir la lista (refetch, no limpia la URL)', async () => {
+  it('reintentar() vuelve a pedir la lista', async () => {
     const pedir = vi.spyOn(globalThis, 'fetch')
     const usuario = userEvent.setup()
 

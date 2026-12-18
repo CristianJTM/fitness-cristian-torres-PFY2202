@@ -3,18 +3,17 @@ import { BrowserRouter, Route, Routes } from 'react-router'
 import AppLayout from './components/layout/AppLayout.jsx'
 import { EntrenamientosProvider } from './context/EntrenamientosContext.jsx'
 import { apolloClient } from './lib/apolloClient.js'
+import { BASENAME } from './lib/entorno.js'
 import DetalleEntrenamiento from './pages/DetalleEntrenamiento.jsx'
 import Home from './pages/Home.jsx'
 import NotFound from './pages/NotFound.jsx'
 
 export default function App() {
-  // En GitHub Pages el sitio cuelga de /<repo>/, así que el router debe
-  // ignorar ese prefijo. En dev y en tests BASE_URL es '/'.
-  const basename = (import.meta.env.BASE_URL ?? '/').replace(/\/$/, '')
-
+  // En GitHub Pages el sitio cuelga de /<repo>/, así que el router ignora ese
+  // prefijo. En dev y en tests BASENAME es ''.
   return (
     <ApolloProvider client={apolloClient}>
-      <BrowserRouter basename={basename || undefined}>
+      <BrowserRouter basename={BASENAME || undefined}>
         <EntrenamientosProvider>
           <Routes>
             <Route element={<AppLayout />}>
